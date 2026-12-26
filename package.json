@@ -1,6 +1,6 @@
 {
   "name": "hohl",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "HOHL (Human-Oriented High-level Language): language-agnostic CLI for spec-driven development",
   "type": "module",
   "bin": {

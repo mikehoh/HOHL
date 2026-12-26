@@ -50,16 +50,28 @@ function toPosixRelativeImport(fromFileAbs: string, toFileAbs: string): string {
 
 export function formatDependenciesForPrompt(
   dependencies: ResolvedDependency[],
-  currentCodePath?: string,
+  options?: {
+    currentCodePath?: string;
+    baseOutDir?: string;
+    target?: TargetAdapter;
+  },
 ): string {
   if (dependencies.length === 0) return "(none detected)";
 
   return dependencies
     .map((dep) => {
-      const importHint =
-        currentCodePath && dep.codePath
-          ? `\n  Import path: ${toPosixRelativeImport(currentCodePath, dep.codePath)}`
-          : "";
+      let importPath = "";
+      if (options?.currentCodePath && dep.codePath) {
+        importPath =
+          options.target?.formatImportHint && options.baseOutDir
+            ? options.target.formatImportHint(
+                options.baseOutDir,
+                options.currentCodePath,
+                dep.codePath,
+              )
+            : toPosixRelativeImport(options.currentCodePath, dep.codePath);
+      }
+      const importHint = importPath ? `\n  Import path: ${importPath}` : "";
       const exportsList =
         dep.exports.length > 0 ? `\n  Exports: ${dep.exports.join(", ")}` : "";
       const contractBlock = dep.contract ? `\n  Contract:\n${dep.contract}` : "\n  Contract: (not built yet)";
@@ -244,7 +256,11 @@ export async function buildSpecFile(
         specContent.trim(),
         "",
         "=== REFERENCED CONTRACTS ===",
-        formatDependenciesForPrompt(dependencies, codePath),
+        formatDependenciesForPrompt(dependencies, {
+          currentCodePath: codePath,
+          baseOutDir,
+          target,
+        }),
         "",
         "=== LOCKED DECISIONS ===",
         formatDecisions(decisions),
@@ -258,6 +274,7 @@ export async function buildSpecFile(
   }
 
   mkdirSync(moduleOutDir, { recursive: true });
+  target.prepareOutputDir?.(baseOutDir, moduleOutDir);
   writeFileSync(codePath, parsed.code.trimEnd() + "\n", "utf8");
   writeFileSync(testPath, parsed.tests.trimEnd() + "\n", "utf8");
 
@@ -282,7 +299,9 @@ export async function buildSpecFile(
   }
 
   const testResult =
-    options.runTests === false ? null : await target.runTests(moduleOutDir, testFileName);
+    options.runTests === false
+      ? null
+      : await target.runTests(moduleOutDir, testFileName, baseOutDir);
 
   return {
     codePath,

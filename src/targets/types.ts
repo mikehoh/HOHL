@@ -15,5 +15,7 @@ export interface TargetAdapter {
   readonly label: string;
   readonly systemInstructions: string;
   getFileNames(baseName: string): { codeFileName: string; testFileName: string };
-  runTests(outputDir: string, testFileName: string): Promise<TestRunResult>;
+  prepareOutputDir?(baseOutDir: string, moduleOutDir: string): void;
+  formatImportHint?(baseOutDir: string, fromCodePath: string, toCodePath: string): string;
+  runTests(outputDir: string, testFileName: string, baseOutDir?: string): Promise<TestRunResult>;
 }

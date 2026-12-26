@@ -16,7 +16,7 @@ import type { ProviderKind } from "./providers.ts";
 import { getTarget, listTargetIds } from "./targets/index.ts";
 
 function printHelp(): void {
-  console.log(`HOHL v0.2.0 — Human-Oriented High-level Language
+  console.log(`HOHL v0.2.1 — Human-Oriented High-level Language
 Language-agnostic living pseudocode -> ambiguity check -> target code + tests
 
 Usage:
