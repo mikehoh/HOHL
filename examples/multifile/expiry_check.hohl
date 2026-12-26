@@ -1,0 +1,10 @@
+use Medicine and isInStock from medicine.hohl
+
+given a list of medicines and optional current date now:
+  skip any item that is not in stock
+  if expiry date is missing or invalid, treat as ok and skip
+  if expiry date is before now -> expired
+  if expiry date is within the next 5 days -> expiringSoon
+  sort both lists with the most urgent first
+
+return expired, expiringSoon, and shouldNotify (true if either list is non-empty)

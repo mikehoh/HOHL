@@ -1,0 +1,9 @@
+given raw CSV text of expenses with columns: date, category, amount
+
+parse every non-empty line (skip header if present)
+skip malformed rows or negative amounts
+normalize category names (trim whitespace, lowercase)
+
+sum amounts per category
+sort categories from highest spend to lowest
+also return the grand total and the count of skipped rows

@@ -1,0 +1,16 @@
+calculate order total from cart items, customer tier, and optional promo code
+
+items have price and quantity (ignore invalid or zero-quantity items)
+
+discounts:
+  - standard customer: 0%
+  - silver customer: 5%
+  - gold customer: 12%
+  - promo code "SAVE10": extra 10% off if subtotal >= 100
+
+rules:
+  total discount can never exceed 25%
+  final total can never be negative
+  round money to 2 decimals
+
+return subtotal, discountAmount, and finalTotal

@@ -1,0 +1,11 @@
+schedule next notification timestamp
+
+input: current time (now) and preferred working hours (e.g. 09:00 to 18:00)
+
+rules:
+  - notifications are only sent on weekdays (Monday to Friday)
+  - if now is already on a weekday within working hours -> return now
+  - if now is before working hours on a weekday -> today at start of working hours
+  - otherwise -> next weekday at start of working hours
+
+return the scheduled Date

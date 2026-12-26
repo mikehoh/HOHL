@@ -1,0 +1,8 @@
+Medicine:
+  id: string
+  name: string
+  count: integer >= 0
+  expiryDate: ISO date string, optional or null
+
+isInStock(medicine):
+  true if count > 0

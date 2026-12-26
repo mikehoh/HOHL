@@ -1,0 +1,10 @@
+in-memory API rate limiter
+
+config: maxRequests per windowMs
+function allowRequest(userId, now):
+  keep track of request timestamps per user
+  drop timestamps outside the active sliding window
+  if user still has room -> record now and allow
+  otherwise -> deny and return retryAfterMs until the next slot frees up
+
+accept now as a parameter so behavior is deterministic in tests

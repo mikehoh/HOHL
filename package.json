@@ -1,0 +1,28 @@
+{
+  "name": "hohl",
+  "version": "0.2.0",
+  "description": "HOHL (Human-Oriented High-level Language): language-agnostic CLI for spec-driven development",
+  "type": "module",
+  "bin": {
+    "hohl": "./src/cli.ts"
+  },
+  "scripts": {
+    "hohl": "node --experimental-strip-types src/cli.ts",
+    "check": "node --experimental-strip-types src/cli.ts check",
+    "build": "node --experimental-strip-types src/cli.ts build",
+    "watch": "node --experimental-strip-types src/cli.ts watch",
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mikehoh/hohl.git"
+  },
+  "homepage": "https://github.com/mikehoh/hohl",
+  "bugs": {
+    "url": "https://github.com/mikehoh/hohl/issues"
+  }
+}
