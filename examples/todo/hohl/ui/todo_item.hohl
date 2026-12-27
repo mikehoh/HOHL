@@ -1,0 +1,14 @@
+Component: TodoItem
+use Todo from todo.hohl
+
+Show one task as a compact card.
+Left: checkbox for done.
+Center: title. Done tasks look muted and crossed out.
+Right: delete button.
+
+Events:
+  toggle(id)
+  remove(id)
+
+Use the design system surface, border, and radius.
+Keep the row easy to tap on mobile.

@@ -1,0 +1,17 @@
+Design system for the TODO app.
+Clean, compact, light UI.
+
+Colors:
+  primary: #2563EB
+  background: #F8FAFC
+  surface: #FFFFFF
+  text: #1E293B
+  muted: #64748B
+  border: #E5E7EB
+  danger: #DC2626
+  success: #16A34A
+
+Spacing uses a 4px scale.
+Cards and panels use 12px radius.
+Buttons and inputs use 8px radius.
+Body text is 16px. Muted labels are smaller.

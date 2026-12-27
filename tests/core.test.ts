@@ -3,9 +3,17 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { test } from "node:test";
-import { findProjectConfig, resolveProjectPaths } from "../src/config.ts";
+import { findProjectConfig, formatProjectContext, inferTargetId, resolveProjectPaths } from "../src/config.ts";
 import { buildSpecFile, checkSpecFile, getSpecBaseName } from "../src/core.ts";
-import { discoverSpecFiles, readIndex, resolveDependencies } from "../src/index.ts";
+import {
+  attachImplicitDependencies,
+  discoverSpecFiles,
+  findDependents,
+  readIndex,
+  resolveDependencies,
+} from "../src/index.ts";
+import { scaffoldProject } from "../src/init.ts";
+import { createVueTarget } from "../src/targets/ui.ts";
 import { extractJson } from "../src/llm.ts";
 import type { LLMProvider } from "../src/llm.ts";
 import { readLock } from "../src/lock.ts";
@@ -308,6 +316,134 @@ test("buildSpecFile writes Python code and unittest tests and runs them", async 
     assert.match(result.codePath, /add\.py$/);
     assert.match(result.testPath, /test_add\.py$/);
     assert.match(readFileSync(result.codePath, "utf8"), /def add/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("frontend config resolves vue outDir and formats stack context", () => {
+  const dir = mkdtempSync(resolve(tmpdir(), "hohl-front-cfg-"));
+  try {
+    writeFileSync(
+      resolve(dir, "hohl.config.json"),
+      JSON.stringify({
+        project: "todo",
+        root: "./hohl",
+        defaultTarget: "vue",
+        frontend: { framework: "vue", styling: "css", outDir: "./frontend/src" },
+      }),
+      "utf8",
+    );
+    const loaded = findProjectConfig(dir);
+    assert.ok(loaded);
+    const paths = resolveProjectPaths(loaded, "vue", { cwd: dir });
+    assert.equal(paths.outDir, resolve(dir, "frontend/src"));
+    assert.match(formatProjectContext(loaded.config), /framework: vue/);
+    assert.equal(
+      inferTargetId(resolve(dir, "hohl/ui/todo_item.hohl"), loaded.config, "vue"),
+      "vue",
+    );
+    assert.equal(
+      inferTargetId(resolve(dir, "hohl/entities/todo.hohl"), loaded.config, "vue"),
+      "ts",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("design_system.hohl is attached as an implicit dependency", () => {
+  const dir = mkdtempSync(resolve(tmpdir(), "hohl-design-"));
+  try {
+    mkdirSync(resolve(dir, "design"), { recursive: true });
+    mkdirSync(resolve(dir, "ui"), { recursive: true });
+    writeFileSync(resolve(dir, "design", "design_system.hohl"), "primary color blue\n", "utf8");
+    writeFileSync(resolve(dir, "ui", "todo_item.hohl"), "Show a todo card\n", "utf8");
+    const allSpecs = discoverSpecFiles(dir);
+    const deps = attachImplicitDependencies(
+      resolve(dir, "ui", "todo_item.hohl"),
+      dir,
+      allSpecs,
+      { version: 1, entries: {} },
+      [],
+    );
+    assert.equal(deps.length, 1);
+    assert.equal(deps[0].specPath, "design/design_system.hohl");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("findDependents returns specs that link to the changed file", () => {
+  const dir = mkdtempSync(resolve(tmpdir(), "hohl-deps-rev-"));
+  try {
+    writeFileSync(resolve(dir, "todo.hohl"), "Todo item\n", "utf8");
+    writeFileSync(resolve(dir, "todo_item.hohl"), "use Todo from todo.hohl\n", "utf8");
+    const dependents = findDependents(dir, "todo.hohl", { version: 1, entries: {} });
+    assert.deepEqual(dependents, ["todo_item.hohl"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("scaffoldProject writes config, design system, and frontend shell", () => {
+  const dir = mkdtempSync(resolve(tmpdir(), "hohl-init-"));
+  try {
+    scaffoldProject(dir, {
+      project: "todo",
+      kind: "frontend",
+      framework: "vue",
+      styling: "css",
+      root: "./hohl",
+      frontendOutDir: "./frontend/src/generated",
+      backendOutDir: "./backend/src/generated",
+    });
+    assert.match(readFileSync(resolve(dir, "hohl.config.json"), "utf8"), /"framework": "vue"/);
+    assert.match(readFileSync(resolve(dir, "hohl", "design", "design_system.hohl"), "utf8"), /Design system/);
+    assert.match(readFileSync(resolve(dir, "frontend", "package.json"), "utf8"), /"vue"/);
+    assert.match(readFileSync(resolve(dir, "hohl.config.json"), "utf8"), /frontend\/src\/generated/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("vue target can write extra files and stores a UI contract", async () => {
+  const dir = mkdtempSync(resolve(tmpdir(), "hohl-vue-"));
+  try {
+    const specPath = resolve(dir, "todo_item.hohl");
+    writeFileSync(specPath, "TodoItem card with toggle and delete events\n", "utf8");
+    const outDir = resolve(dir, "frontend", "src");
+    const mockLLM: LLMProvider = {
+      name: "mock-vue",
+      async complete() {
+        return JSON.stringify({
+          summary: "Todo item card",
+          kind: "ui",
+          exports: ["TodoItem"],
+          contract: "TodoItem props: todo; events: toggle(id), remove(id)",
+          code: "<script setup lang=\"ts\">\ndefineProps<{ title: string }>();\n</script>\n<template><article>{{ title }}</article></template>\n",
+          tests: [
+            'import assert from "node:assert/strict";',
+            'import { readFileSync } from "node:fs";',
+            'import { test } from "node:test";',
+            'test("renders title binding", () => {',
+            '  const src = readFileSync(new URL("./todo_item.vue", import.meta.url), "utf8");',
+            '  assert.match(src, /title/);',
+            "});",
+          ].join("\n"),
+          files: [{ path: "todo_item.css", content: ".todo-item { padding: 12px; }" }],
+        });
+      },
+    };
+
+    const result = await buildSpecFile(specPath, createVueTarget({ frontend: { framework: "vue" } }), mockLLM, {
+      rootDir: dir,
+      outDir,
+    });
+    assert.equal(result.testResult?.passed, true);
+    assert.equal(result.extraPaths.length, 1);
+    assert.match(readFileSync(resolve(outDir, "todo_item.css"), "utf8"), /padding/);
+    assert.equal(readIndex(dir).entries["todo_item.hohl"]?.kind, "ui");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

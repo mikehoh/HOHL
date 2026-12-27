@@ -5,3 +5,6 @@ build/
 *.log
 .hohl-index.json
 .serena/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml

@@ -5,6 +5,11 @@ export type GeneratedArtifact = {
   tests: string;
 };
 
+export type GeneratedFile = {
+  path: string;
+  content: string;
+};
+
 export type TestRunResult = {
   passed: boolean;
   output: string;

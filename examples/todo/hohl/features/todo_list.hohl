@@ -1,0 +1,12 @@
+use Todo, createTodo, toggleTodo, visibleTodos from todo.hohl
+
+Keep a list of todos in memory.
+Load and save the list in local storage under "hohl.todo".
+
+Actions:
+  add a todo from the current input
+  toggle one todo
+  remove one todo
+  change the filter: all, active, done
+
+If storage is empty or invalid, start with an empty list.

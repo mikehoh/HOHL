@@ -1,0 +1,17 @@
+Todo:
+  id: string
+  title: non-empty text
+  done: boolean
+  createdAt: ISO date string
+
+createTodo(title, now):
+  trim the title
+  reject empty titles
+  done starts as false
+
+toggleTodo(todo):
+  flip done
+
+visibleTodos(todos, filter):
+  filter is all, active, or done
+  keep original order

@@ -1,16 +1,21 @@
+import type { HohlProjectConfig } from "../config.ts";
 import { pythonTarget } from "./python.ts";
+import { createReactTarget, createVueTarget, createWebTarget } from "./ui.ts";
 import { typescriptTarget } from "./ts.ts";
 import type { TargetAdapter } from "./types.ts";
 
-const TARGETS: Record<string, TargetAdapter> = {
-  ts: typescriptTarget,
-  python: pythonTarget,
-};
+export function getTarget(targetId: string, config?: HohlProjectConfig): TargetAdapter {
+  const targets: Record<string, TargetAdapter> = {
+    ts: typescriptTarget,
+    python: pythonTarget,
+    vue: createVueTarget(config),
+    react: createReactTarget(config),
+    web: createWebTarget(config),
+  };
 
-export function getTarget(targetId: string): TargetAdapter {
-  const target = TARGETS[targetId];
+  const target = targets[targetId];
   if (!target) {
-    const available = Object.keys(TARGETS).join(", ");
+    const available = Object.keys(targets).join(", ");
     throw new Error(
       `Target "${targetId}" is not implemented yet. Available targets: ${available}.`,
     );
@@ -19,5 +24,5 @@ export function getTarget(targetId: string): TargetAdapter {
 }
 
 export function listTargetIds(): string[] {
-  return Object.keys(TARGETS);
+  return ["ts", "python", "vue", "react", "web"];
 }

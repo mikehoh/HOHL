@@ -1,9 +1,17 @@
 #!/usr/bin/env -S node --experimental-strip-types
-import { watch } from "node:fs";
+import { statSync, watch } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { findProjectConfig, resolveProjectPaths } from "./config.ts";
+import { findProjectConfig, inferTargetId, resolveProjectPaths } from "./config.ts";
 import { buildSpecFile, checkSpecFile } from "./core.ts";
+import {
+  discoverSpecFiles,
+  findDependents,
+  normalizeRelPath,
+  orderSpecsForBuild,
+  readIndex,
+} from "./index.ts";
+import { runInit } from "./init.ts";
 import { loadEnvFile } from "./env.ts";
 import {
   detectLocalAgents,
@@ -16,14 +24,15 @@ import type { ProviderKind } from "./providers.ts";
 import { getTarget, listTargetIds } from "./targets/index.ts";
 
 function printHelp(): void {
-  console.log(`HOHL v0.2.1 — Human-Oriented High-level Language
+  console.log(`HOHL v0.3.0 — Human-Oriented High-level Language
 Language-agnostic living pseudocode -> ambiguity check -> target code + tests
 
 Usage:
   hohl <file.hohl> [options]        (shorthand for build)
-  hohl check <file.hohl> [--root <dir>] [--provider <name>] [--dry-run]
-  hohl build <file.hohl> [--target ${listTargetIds().join("|")}] [--root <dir>] [--out <dir>] [--provider <name>] [--no-test]
-  hohl watch <file.hohl> [--target ${listTargetIds().join("|")}] [--root <dir>] [--out <dir>] [--provider <name>]
+  hohl check <file.hohl|dir> [--root <dir>] [--provider <name>] [--dry-run]
+  hohl build <file.hohl|dir> [--target ${listTargetIds().join("|")}] [--root <dir>] [--out <dir>] [--provider <name>] [--no-test]
+  hohl watch <file.hohl|dir> [--target ${listTargetIds().join("|")}] [--root <dir>] [--out <dir>] [--provider <name>]
+  hohl init [--yes] [--project <name>] [--kind logic|frontend|fullstack] [--framework vue|react|none] [--styling tailwind|css|css-modules]
   hohl setup                        (interactive global config in ~/.config/hohl/config.json)
   hohl doctor                       (show detected local agents and active provider)
 
@@ -132,6 +141,7 @@ async function runCheck(
   rootDir: string,
   providerKind: ProviderKind | undefined,
   dryRun: boolean,
+  projectConfig = findProjectConfig(dirname(specPath))?.config,
 ): Promise<void> {
   const llm = resolveProvider(providerKind);
   const rl = dryRun ? null : createInterface({ input: process.stdin, output: process.stdout });
@@ -148,7 +158,7 @@ async function runCheck(
         }
         return rl ? rl.question("  Answer (Enter to skip): ") : "";
       },
-      { save: !dryRun, rootDir },
+      { save: !dryRun, rootDir, projectConfig },
     );
 
     if (result.dependencies.length > 0) {
@@ -186,15 +196,27 @@ async function runBuild(
   outDir: string | undefined,
   providerKind: ProviderKind | undefined,
   runTests: boolean,
+  projectConfig = findProjectConfig(dirname(specPath))?.config,
 ): Promise<boolean> {
-  const target = getTarget(targetId);
+  const target = getTarget(targetId, projectConfig);
   const llm = resolveProvider(providerKind);
 
   console.log(`Building ${specPath} -> ${target.label} (${llm.name})...`);
-  const result = await buildSpecFile(specPath, target, llm, { outDir, rootDir, runTests });
+  const result = await buildSpecFile(specPath, target, llm, {
+    outDir,
+    rootDir,
+    runTests,
+    projectConfig,
+  });
 
   if (result.dependencies.length > 0) {
     console.log(`Linked:  ${result.dependencies.map((d) => d.specPath).join(", ")}`);
+  }
+  if (result.dependents.length > 0) {
+    console.log(`Used by: ${result.dependents.join(", ")}`);
+  }
+  if (result.extraPaths.length > 0) {
+    console.log(`Extra:   ${result.extraPaths.join(", ")}`);
   }
 
   if (result.specHashChanged) {
@@ -242,6 +264,24 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (rawCommand === "init") {
+    const initArgs = [rawFileArg, ...rawRest].filter((arg): arg is string => Boolean(arg));
+    const answers = await runInit({
+      yes: initArgs.includes("--yes"),
+      project: getFlagValue(initArgs, "--project"),
+      kind: (getFlagValue(initArgs, "--kind") as "logic" | "frontend" | "fullstack" | undefined),
+      framework: getFlagValue(initArgs, "--framework"),
+      styling: getFlagValue(initArgs, "--styling"),
+    });
+    console.log(`Initialized ${answers.project} (${answers.kind}).`);
+    console.log(`Specs: ${answers.root}`);
+    if (answers.kind !== "logic") {
+      console.log("Frontend shell created. Install and run it separately, for example:");
+      console.log("  cd frontend && npm install && npm run dev");
+    }
+    return;
+  }
+
   // Shorthand: `hohl script.hohl [flags]` behaves like `hohl build script.hohl [flags]`.
   const isShorthand = rawCommand.endsWith(".hohl");
   const command = isShorthand ? "build" : rawCommand;
@@ -257,47 +297,104 @@ async function main(): Promise<void> {
   }
 
   const specPath = resolve(process.cwd(), fileArg);
-  const projectConfig = findProjectConfig(dirname(specPath));
-  const targetId =
-    getFlagValue(rest, "--target") ?? projectConfig?.config.defaultTarget ?? "ts";
-  const { rootDir, outDir } = resolveProjectPaths(projectConfig, targetId, {
-    root: getFlagValue(rest, "--root"),
-    outDir: getFlagValue(rest, "--out"),
+  const specStat = statSync(specPath);
+  const projectConfig = findProjectConfig(specStat.isDirectory() ? specPath : dirname(specPath));
+  const explicitTarget = getFlagValue(rest, "--target");
+  const fallbackTarget = explicitTarget ?? projectConfig?.config.defaultTarget ?? "ts";
+  const rootOverride = getFlagValue(rest, "--root");
+  const outOverride = getFlagValue(rest, "--out");
+  const { rootDir } = resolveProjectPaths(projectConfig, fallbackTarget, {
+    root: rootOverride,
+    outDir: outOverride,
   });
   const providerKind = parseProviderFlag(getFlagValue(rest, "--provider"));
 
+  const targetFor = (specAbs: string): string =>
+    explicitTarget ?? inferTargetId(specAbs, projectConfig?.config, fallbackTarget);
+  const outDirFor = (targetId: string): string | undefined =>
+    resolveProjectPaths(projectConfig, targetId, {
+      root: rootOverride,
+      outDir: outOverride,
+    }).outDir;
+
+  const listSpecs = (path: string, isDir: boolean): string[] =>
+    isDir ? orderSpecsForBuild(discoverSpecFiles(path)) : [path];
+
   if (command === "check") {
-    await runCheck(specPath, rootDir, providerKind, rest.includes("--dry-run"));
+    for (const spec of listSpecs(specPath, specStat.isDirectory())) {
+      await runCheck(spec, rootDir, providerKind, rest.includes("--dry-run"), projectConfig?.config);
+    }
     return;
   }
 
   if (command === "build") {
-    const passed = await runBuild(
-      specPath,
-      targetId,
-      rootDir,
-      outDir,
-      providerKind,
-      !rest.includes("--no-test"),
-    );
+    let passed = true;
+    for (const spec of listSpecs(specPath, specStat.isDirectory())) {
+      const targetId = targetFor(spec);
+      const ok = await runBuild(
+        spec,
+        targetId,
+        rootDir,
+        outDirFor(targetId),
+        providerKind,
+        !rest.includes("--no-test"),
+        projectConfig?.config,
+      );
+      if (!ok) passed = false;
+    }
     if (!passed) process.exitCode = 1;
     return;
   }
 
   if (command === "watch") {
-    console.log(`Watching ${specPath} (target: ${targetId}). Press Ctrl+C to stop.`);
-    await runBuild(specPath, targetId, rootDir, outDir, providerKind, true);
+    const watchPath = specPath;
+    const isDir = specStat.isDirectory();
+    console.log(
+      `Watching ${watchPath} (target: ${explicitTarget ?? "auto"}). Press Ctrl+C to stop.`,
+    );
+
+    const rebuildSpecs = async (specs: string[]) => {
+      for (const spec of orderSpecsForBuild(specs)) {
+        const targetId = targetFor(spec);
+        await runBuild(
+          spec,
+          targetId,
+          rootDir,
+          outDirFor(targetId),
+          providerKind,
+          true,
+          projectConfig?.config,
+        );
+      }
+    };
+
+    const rebuild = async (changedPath: string) => {
+      if (isDir && !changedPath.endsWith(".hohl")) return;
+      const specs = [isDir ? changedPath : watchPath];
+      try {
+        const rel = normalizeRelPath(rootDir, specs[0]);
+        for (const dependent of findDependents(rootDir, rel, readIndex(rootDir))) {
+          specs.push(resolve(rootDir, dependent));
+        }
+      } catch {
+        // Keep watching even if the dependency graph is incomplete.
+      }
+      await rebuildSpecs(specs);
+    };
+
+    await rebuildSpecs(listSpecs(watchPath, isDir));
 
     let timer: NodeJS.Timeout | null = null;
     let running = false;
-    watch(specPath, () => {
+    watch(watchPath, { recursive: isDir }, (_event, filename) => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(async () => {
         if (running) return;
         running = true;
         try {
           console.log("\n--- Change detected, rebuilding ---");
-          await runBuild(specPath, targetId, rootDir, outDir, providerKind, true);
+          const changed = filename ? resolve(watchPath, filename.toString()) : watchPath;
+          await rebuild(isDir ? changed : watchPath);
         } catch (error) {
           console.error((error as Error).message);
         } finally {

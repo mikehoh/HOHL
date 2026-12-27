@@ -1,0 +1,5 @@
+A simple TODO list for one person.
+
+The user can add a task, mark it done, delete it, and filter the list.
+Tasks stay after reload.
+The screen should stay usable on a phone.

@@ -1,0 +1,16 @@
+{
+  "project": "todo",
+  "root": "./hohl",
+  "defaultTarget": "vue",
+  "frontend": {
+    "framework": "vue",
+    "language": "typescript",
+    "styling": "css",
+    "bundler": "vite",
+    "outDir": "./frontend/src/generated"
+  },
+  "targets": {
+    "ts": { "outDir": "./frontend/src/generated" },
+    "vue": { "outDir": "./frontend/src/generated" }
+  }
+}

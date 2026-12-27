@@ -2,14 +2,29 @@
 
 **HOHL** (*Human-Oriented High-level Language*) is a zero-dependency, language-agnostic CLI for **Spec-Driven Development**.
 
-You write *what* a program should do in free-form living pseudocode (`*.hohl`) using any human language and no rigid syntax rules. `hohl` finds ambiguities before code generation, locks your decisions in git, builds clean target code plus automated tests, and runs them.
+**HOHL** lets you write a program or a whole project in any language and syntax that feels logical to you. That can be ordinary human language, or something that already looks like a program in a notation you invented. You express the intent your way, and HOHL turns it into a working program.
+
+```text
+function fibonacci(x):
+  return the x-th fibonacci number
+  for negative or non-integer x -> return 0
+```
+
+See [`examples/01_fibonacci.hohl`](examples/01_fibonacci.hohl). A short note in plain language works the same way. Later you can split files, add design tokens, UI contracts, and stack details if you want more control.
+
+You write free-form living pseudocode (`*.hohl`) with no rigid syntax rules. `hohl` finds ambiguities before code generation, locks your decisions in git, builds clean target code plus automated tests, and runs them.
+
+HOHL stores intent. The project config chooses the stack. The model writes ordinary TypeScript, Python, Vue, React, or HTML. Tools such as Vite still run and bundle the app.
 
 ```text
 *.hohl (living pseudocode)
    -> hohl check   (surfaces missing edge cases & saves answers to *.hohl.lock.json)
    -> hohl build   (generates target code + tests, runs tests, updates .hohl-index.json)
-   -> hohl watch   (rebuilds and re-tests automatically on every save)
+   -> hohl watch   (rebuilds on save)
+   -> vite / node  (runs or bundles the generated app, when you have a frontend)
 ```
+
+Full guides: **[docs/](docs/README.md)**.
 
 ## Why HOHL?
 
@@ -22,162 +37,133 @@ HOHL keeps the **intent and decisions** as the source of truth in your repositor
 
 ## Who It Is For
 
+HOHL is a way to express a program however you want: prose, pseudocode, or a made-up language that is clear to you. Add structure only when you need it.
+
 **Great fit for:**
+- **Anyone who wants to write in their own words** — a founder, analyst, PM, or domain expert can use ordinary language.
+- **People who already think in code-like notes** — invented functions, arrows, and steps are welcome, as in `01_fibonacci.hohl`.
+- **People who want a first working version quickly** — one or a few `.hohl` files are enough; HOHL asks about missing decisions.
 - **Developers who want control without chat chaos** — keep readable specs and locked edge-case decisions versioned in git.
-- **Engineers collaborating with domain experts / PMs** — review business rules (pricing, validation, scheduling, inventory) in plain language instead of boilerplate code.
-- **Multi-language logic** — maintain one spec and locked decision file, compile to TypeScript (`node:test`) or Python (`unittest`) out of the box.
+- **Engineers collaborating with domain experts / PMs** — review business rules in plain language instead of boilerplate code.
+- **Multi-language and UI work** — one set of specs can target TypeScript, Python, Vue, React, or framework-free web files.
+- **Web apps as a system** — design tokens, UI contracts, domain logic, and pages stay linked through `.hohl-index.json`.
 
-**Not meant for:**
-- One-off throwaway prompts (a regular chat is faster).
-- Low-level performance-critical code where hand-written syntax is more precise.
-- Replacing every file in a huge codebase — HOHL works best as a clean layer for domain models, business rules, and utilities alongside normal code.
+**Start here, depending on how you like to write:**
+- a program in your own notation: [`examples/01_fibonacci.hohl`](examples/01_fibonacci.hohl)
+- one task in plain language: [`examples/02_discount_rules.hohl`](examples/02_discount_rules.hohl)
+- a small app in plain language: [`examples/todo`](examples/todo) (`hohl/app.hohl` is the coarse description)
+- more control over files, UI, and styles: the same [`examples/todo`](examples/todo) with `entities/`, `features/`, `ui/`, and `design/`
 
-## Key Features
+You can begin coarse and split the spec later. See [docs/examples.md](docs/examples.md).
 
-- **No rigid syntax, no language lock-in** — write `.hohl` specs in English, Russian, Spanish, Hebrew, mixed pseudocode, or bullet points. `hohl` responds in the same language as the spec.
-- **Zero external dependencies** — runs directly on Node.js 22+ (`fetch`, `node:test`, `--experimental-strip-types`).
-- **Auto-detects installed local agents** — use `claude`, `codex`, `gemini`, `agy`, or local `ollama` without manually copying `.env` files, or configure an OpenAI-compatible API key globally.
-- **Non-strict multi-file linking** — reference other specs naturally (e.g. `use Medicine and isInStock from medicine.hohl` or just `isInStock(item)`). A local `.hohl-index.json` tracks exported symbols and compact contracts so only relevant signatures are sent to the LLM.
+**Less suitable when:**
+- you only need a one-off throwaway prompt
+- you want HOHL to replace Vue, React, CSS, Figma, or Vite
+- the work is low-level performance-critical code where hand-written syntax is more precise
 
 ## Installation
 
 Requires **Node.js >= 22.0.0**.
 
-From GitHub:
-
 ```bash
-npm install -g github:mikehoh/hohl
+npm install -g github:mikehoh/HOHL
 ```
 
-Or locally from a cloned repo:
+Or from a clone:
 
 ```bash
-git clone https://github.com/mikehoh/hohl.git
-cd hohl
+git clone https://github.com/mikehoh/HOHL.git
+cd HOHL
 npm link
 ```
 
 ## Quick Start
 
-### 1. Check detected AI providers (optional)
-
 ```bash
-hohl doctor
+hohl doctor          # optional: see the detected AI provider
+hohl setup           # optional: save a global provider or API key
+hohl init            # create config, spec folders, design system, optional frontend shell
 ```
 
-### 2. Choose a default provider globally (optional)
+`setup` is about this machine. `init` is about one project. If a local agent is already detected, you can start with `init`.
 
-Saves once to `~/.config/hohl/config.json` so `hohl` works from any folder:
-
-```bash
-hohl setup
-```
-
-When no provider is explicitly configured, `hohl` auto-detects in this order:
-1. `HOHL_API_KEY` (shell environment or local `.env`)
-2. Installed agent CLI (`claude` -> `codex` -> `gemini` -> `agy`)
-3. Local `ollama` (`http://localhost:11434/v1`)
-
-### 3. Write a spec and run HOHL
+Then write a spec however it feels natural and build it:
 
 ```bash
-# 1. Surface ambiguities and lock answers in examples/02_discount_rules.hohl.lock.json
-hohl check examples/02_discount_rules.hohl
-
-# 2. Build TypeScript or Python code + tests and execute them
-hohl examples/02_discount_rules.hohl
-hohl build examples/02_discount_rules.hohl --target python
-# (shorthand without subcommand runs `hohl build` with defaultTarget)
-
-# 3. Rebuild and re-run tests automatically on every save
-hohl watch examples/02_discount_rules.hohl
+hohl check examples/01_fibonacci.hohl
+hohl build examples/01_fibonacci.hohl
+hohl watch examples/01_fibonacci.hohl
 ```
 
-Output is written to `build/ts/` or `build/python/` (configurable via `hohl.config.json` or `--out`).
+The same flow works for a plain-language file such as [`examples/02_discount_rules.hohl`](examples/02_discount_rules.hohl). File layout, components, and styles are optional.
+
+A complete TODO frontend lives in [`examples/todo`](examples/todo). Details: [docs/getting-started.md](docs/getting-started.md), [docs/examples.md](docs/examples.md), [docs/web-apps.md](docs/web-apps.md).
 
 ## CLI Reference
 
 ```text
-hohl <file.hohl> [options]        Shorthand for `hohl build`
-hohl check <file.hohl> [options]  Find ambiguities and save answers to *.hohl.lock.json
-hohl build <file.hohl> [options]  Generate target code + tests and run tests
-hohl watch <file.hohl> [options]  Watch spec file and rebuild on change
-hohl setup                        Interactive global config (~/.config/hohl/config.json)
-hohl doctor                       Show detected local agents and active provider
+hohl <file.hohl> [options]            Shorthand for `hohl build`
+hohl check <file.hohl|dir> [options]  Find ambiguities and save answers to *.hohl.lock.json
+hohl build <file.hohl|dir> [options]  Generate target code + tests and run tests
+hohl watch <file.hohl|dir>            Rebuild a spec, or a folder of specs, on change
+hohl init                             Scaffold config, folders, and design_system.hohl
+hohl setup                            Interactive global config (~/.config/hohl/config.json)
+hohl doctor                           Show detected local agents and active provider
 ```
 
-Common flags:
-- `--target ts|python` — target backend (TypeScript via `node:test`, Python via `unittest`). Target priority: `--target` flag > `defaultTarget` in `hohl.config.json` > `ts`.
-  - Shorthand examples: `hohl script.hohl --target python`, `hohl script.hohl --target ts`.
-- `--root <dir>` — project root directory used for `.hohl-index.json` and relative output paths.
-- `--out <dir>` — custom output directory.
-- `--provider <auto|claude|codex|gemini|agy|ollama|api>` — override provider for a single run.
-- `--dry-run` — preview `check` questions without writing a lock file.
-- `--no-test` — skip running generated tests after `build`.
+`--target ts|python|vue|react|web`
 
-## Project Configuration (`hohl.config.json`)
+`hohl build` generates source and runs HOHL tests. A production frontend bundle is still `vite build` or `npm run build`.
 
-If your `.hohl` specs live in one folder and generated code should go somewhere else (for example, into a sibling `frontend/` or `backend/` directory), place a `hohl.config.json` file in your project root:
+See [docs/cli.md](docs/cli.md).
+
+## Project Configuration
+
+`hohl.config.json` can set spec root, output folders, and the web stack:
 
 ```json
 {
+  "project": "todo",
   "root": "./hohl",
-  "defaultTarget": "ts",
-  "targets": {
-    "ts": { "outDir": "./frontend/src/generated" },
-    "python": { "outDir": "./backend/app/generated" }
+  "defaultTarget": "vue",
+  "frontend": {
+    "framework": "vue",
+    "language": "typescript",
+    "styling": "css",
+    "bundler": "vite",
+    "outDir": "./frontend/src/generated"
   }
 }
 ```
 
-How it works:
-- `hohl` walks upward from the spec file's directory to find the nearest `hohl.config.json`, so you can run `hohl hohl/expiry_check.hohl` from any folder inside the project.
-- Relative paths inside `hohl.config.json` (`root` and `targets.<id>.outDir`) are resolved relative to the folder containing `hohl.config.json`.
-- `.hohl-index.json` is stored inside the resolved `root` directory, and subfolder structure inside `root` is preserved under `outDir`.
-- CLI flags (`--root`, `--out`, `--target`) always override values from `hohl.config.json`.
-
-## Multi-file Linking (Non-Strict)
-
-You do not need special import syntax. Reference other modules naturally in any `.hohl` file:
-
-```text
-use Medicine and isInStock from medicine.hohl
-```
-
-Build the referenced module first, then build the consumer with `--root`:
-
-```bash
-hohl build examples/multifile/medicine.hohl --root examples/multifile
-hohl build examples/multifile/expiry_check.hohl --root examples/multifile
-```
-
-`hohl` writes compact exported contracts to `examples/multifile/.hohl-index.json` and passes only the matching contracts and exact relative import paths to the LLM. If two files export the same symbol name, `hohl check` asks which one you meant.
+See [docs/configuration.md](docs/configuration.md).
 
 ## Examples
 
-| File | What it demonstrates |
-| --- | --- |
-| [`examples/01_fibonacci.hohl`](examples/01_fibonacci.hohl) | Describing *what* to compute without remembering the formula |
-| [`examples/02_discount_rules.hohl`](examples/02_discount_rules.hohl) | Business pricing rules, tiers, promo codes, caps, rounding |
-| [`examples/03_csv_summary.hohl`](examples/03_csv_summary.hohl) | Data parsing, normalization, grouping, and skipped-row counting |
-| [`examples/04_password_check.hohl`](examples/04_password_check.hohl) | Input validation returning structured score and failure reasons |
-| [`examples/05_rate_limiter.hohl`](examples/05_rate_limiter.hohl) | Stateful sliding-window logic with deterministic time (`now`) |
-| [`examples/06_next_working_time.hohl`](examples/06_next_working_time.hohl) | Calendar/date scheduling across working hours and weekends |
-| [`examples/multifile/medicine.hohl`](examples/multifile/medicine.hohl) | Reusable domain model and stock helper (module 1 of 2) |
-| [`examples/multifile/expiry_check.hohl`](examples/multifile/expiry_check.hohl) | Non-strict linking against `medicine.hohl` (module 2 of 2) |
+Write in whatever form is natural to you, with as little or as much structure as you like:
 
-## Environment Variables (Optional API Mode)
+| Style | Example | What you write |
+| --- | --- | --- |
+| Your own notation | [`examples/01_fibonacci.hohl`](examples/01_fibonacci.hohl) | Functions, steps, and printouts that look like a small program |
+| One task | [`examples/02_discount_rules.hohl`](examples/02_discount_rules.hohl) | The result and the rules, in one file |
+| Small app | [`examples/todo/hohl/app.hohl`](examples/todo/hohl/app.hohl) | What the product should do |
+| More control | [`examples/todo`](examples/todo) | Separate files for data, actions, UI, and design |
 
-See [`.env.example`](.env.example):
-- `HOHL_API_KEY` — API key for any OpenAI-compatible provider (OpenAI, OpenRouter, Gemini OpenAI-compat, etc.)
-- `HOHL_BASE_URL` — endpoint URL (default: `https://api.openai.com/v1`)
-- `HOHL_MODEL` — model name (default: `gpt-4.1-mini`)
+```bash
+cd examples/todo/frontend
+npm install
+npm run dev
+```
 
-- `HOHL_PYTHON` — custom Python executable for `--target python` (default: `python3`)
+The TODO frontend keeps `package.json` and source files. Lockfiles and `node_modules` stay local.
+
+## Environment Variables
+
+See [`.env.example`](.env.example).
 
 ## Adding a New Target
 
-Create `src/targets/<name>.ts` implementing `TargetAdapter` (see `src/targets/ts.ts` and `src/targets/python.ts`) and register it in `src/targets/index.ts`.
+Create `src/targets/<name>.ts` implementing `TargetAdapter` and register it in `src/targets/index.ts`.
 
 ## Running Tests
 

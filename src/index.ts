@@ -11,6 +11,9 @@ export type IndexEntry = {
   specHash: string;
   exports: string[];
   contract: string;
+  kind?: string;
+  artifacts?: string[];
+  dependsOn?: string[];
   targets: Record<string, IndexedTargetOutput>;
   updatedAt: string;
 };
@@ -71,6 +74,19 @@ export function upsertIndexEntry(rootDir: string, entry: IndexEntry): string {
   const index = readIndex(rootDir);
   index.entries[entry.specPath] = entry;
   return writeIndex(rootDir, index);
+}
+
+export function orderSpecsForBuild(absPaths: string[]): string[] {
+  const rank = (absPath: string): number => {
+    const posix = absPath.replaceAll("\\", "/");
+    if (posix.includes("/design/")) return 0;
+    if (posix.includes("/entities/")) return 1;
+    if (posix.includes("/features/") || posix.includes("/api/")) return 2;
+    if (posix.includes("/ui/")) return 4;
+    return 3;
+  };
+
+  return [...absPaths].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
 export function discoverSpecFiles(rootDir: string): string[] {
@@ -201,4 +217,78 @@ export function resolveDependencies(
   ambiguousSymbols.sort((a, b) => a.symbol.localeCompare(b.symbol));
 
   return { dependencies, ambiguousSymbols };
+}
+
+export function findDesignSystemSpec(allSpecAbsPaths: string[], rootDir: string): string | null {
+  for (const absPath of allSpecAbsPaths) {
+    const relPath = normalizeRelPath(rootDir, absPath);
+    const fileName = basename(relPath).toLowerCase();
+    if (fileName === "design_system.hohl" || fileName === "design-system.hohl") {
+      return relPath;
+    }
+  }
+  return null;
+}
+
+export function attachImplicitDependencies(
+  currentSpecAbsPath: string,
+  rootDir: string,
+  allSpecAbsPaths: string[],
+  index: HohlIndex,
+  dependencies: ResolvedDependency[],
+  targetId?: string,
+): ResolvedDependency[] {
+  const currentRel = normalizeRelPath(rootDir, resolve(currentSpecAbsPath));
+  const designRel = findDesignSystemSpec(allSpecAbsPaths, rootDir);
+  if (!designRel || designRel === currentRel) {
+    return dependencies;
+  }
+  if (dependencies.some((dep) => dep.specPath === designRel)) {
+    return dependencies;
+  }
+
+  const entry = index.entries[designRel];
+  return [
+    ...dependencies,
+    {
+      specPath: designRel,
+      matchedBy: ["implicit:design_system"],
+      exports: entry?.exports ?? [],
+      contract: entry?.contract ?? "",
+      codePath: targetId ? entry?.targets?.[targetId]?.codePath : undefined,
+    },
+  ].sort((a, b) => a.specPath.localeCompare(b.specPath));
+}
+
+export function findDependents(rootDir: string, specRelPath: string, index: HohlIndex): string[] {
+  const dependents: string[] = [];
+  for (const [relPath, entry] of Object.entries(index.entries)) {
+    if (relPath === specRelPath) continue;
+    if (entry.dependsOn?.includes(specRelPath)) {
+      dependents.push(relPath);
+    }
+  }
+
+  if (dependents.length > 0) {
+    return dependents.sort();
+  }
+
+  const allSpecs = discoverSpecFiles(rootDir);
+  for (const absPath of allSpecs) {
+    const relPath = normalizeRelPath(rootDir, absPath);
+    if (relPath === specRelPath) continue;
+    const content = readFileSync(absPath, "utf8");
+    const resolved = resolveDependencies(absPath, content, rootDir, allSpecs, index);
+    const withImplicit = attachImplicitDependencies(
+      absPath,
+      rootDir,
+      allSpecs,
+      index,
+      resolved.dependencies,
+    );
+    if (withImplicit.some((dep) => dep.specPath === specRelPath)) {
+      dependents.push(relPath);
+    }
+  }
+  return dependents.sort();
 }

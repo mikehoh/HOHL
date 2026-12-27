@@ -1,0 +1,13 @@
+Page: TodoApp
+use todo_list.hohl, TodoItem, design_system.hohl
+
+A single page:
+  title: Todos
+  input and Add button
+  filters: All, Active, Done
+  list of TodoItem
+  empty state when nothing matches the filter
+  remaining active count
+
+Enter in the input also adds a task.
+On a narrow screen the form stacks vertically.
