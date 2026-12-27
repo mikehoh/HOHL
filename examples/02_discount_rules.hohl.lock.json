@@ -1,6 +1,67 @@
 {
   "version": 1,
-  "specHash": "c89027a77f62e5b8",
-  "decisions": [],
-  "updatedAt": "2026-12-26T17:41:35.655Z"
+  "specHash": "30082018debec671",
+  "decisions": [
+    {
+      "id": "q1",
+      "question": "What makes an item invalid? Negative price, negative quantity, a non-numeric value, or a missing field? Can quantity be fractional?",
+      "answer": "Ignore items whose price or quantity is missing, non-numeric, zero, or negative. A fractional quantity greater than zero is valid."
+    },
+    {
+      "id": "q2",
+      "question": "Does rounding apply only to the returned money values, or also to intermediate steps? Which rounding mode should be used?",
+      "answer": "Round only the returned values to 2 decimals, half up. Keep full precision in the intermediate steps."
+    },
+    {
+      "id": "q3",
+      "question": "What happens if the customer tier is not standard, silver, or gold?",
+      "answer": "An unknown customer tier is treated as standard."
+    },
+    {
+      "id": "q4",
+      "question": "Is the promo code SAVE10 case-sensitive, and are surrounding spaces accepted? What happens if the promo code is unknown?",
+      "answer": "SAVE10 is case-sensitive and spaces are not trimmed. Any other code is ignored."
+    },
+    {
+      "id": "q5",
+      "question": "When the combined discount exceeds 25%, should discountAmount be capped at 25% of the original subtotal?",
+      "answer": "Cap discountAmount at 25% of the original subtotal."
+    },
+    {
+      "id": "q6",
+      "question": "If every item is invalid, should the function return zeros or treat that as an error? Is the promo threshold in the same money unit as the item prices?",
+      "answer": "An empty valid cart returns zeros. The threshold of 100 uses the same money unit as the item prices."
+    },
+    {
+      "id": "q7",
+      "question": "Should the result be one object with subtotal, discountAmount, and finalTotal? Is subtotal the amount before any discount?",
+      "answer": "Return one object with subtotal, discountAmount, and finalTotal. Subtotal is the sum before any discount."
+    },
+    {
+      "id": "q8",
+      "question": "Does the design system change how money values are returned?",
+      "answer": "Return raw numbers. The design system does not format this result."
+    },
+    {
+      "id": "q9",
+      "question": "What is the concrete shape of the inputs: cart items, customer tier, and optional promo code?",
+      "answer": "items is an array of { price, quantity }, tier is a string, and a missing promo code means no promo."
+    },
+    {
+      "id": "q10",
+      "question": "Should the three returned values be rounded independently, or must finalTotal equal rounded subtotal minus rounded discountAmount?",
+      "answer": "Round the three returned values independently."
+    },
+    {
+      "id": "q11",
+      "question": "Is tier matching case-sensitive and exact?",
+      "answer": "Tier matching is case-sensitive and exact. Only standard, silver, and gold are recognized."
+    },
+    {
+      "id": "q12",
+      "question": "Is the rule that the final total can never be negative a clamp after rounding?",
+      "answer": "After rounding, if finalTotal is below 0, set it to 0."
+    }
+  ],
+  "updatedAt": "2026-12-27T21:05:00.000Z"
 }

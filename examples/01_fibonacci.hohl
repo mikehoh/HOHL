@@ -2,7 +2,7 @@ function fibonacci(x):
   return the x-th fibonacci number
   for negative or non-integer x -> return 0
 
-a = fibonacci(6)
+a = fibonacci(5)
 b = a as string
 c = replace every "5" in b with "9"
 

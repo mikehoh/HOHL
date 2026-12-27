@@ -6,11 +6,14 @@ discounts:
   - standard customer: 0%
   - silver customer: 5%
   - gold customer: 12%
-  - promo code "SAVE10": extra 10% off if subtotal >= 100
+  - promo code "SAVE10": extra 15% off if the original subtotal is at least 100
 
 rules:
-  total discount can never exceed 25%
+  apply the customer tier discount to the subtotal first
+  then apply the promo discount to the price after the tier discount
+  the promo threshold uses the original subtotal, before any discount
+  if the combined discount would exceed 25% of the original subtotal, use 25%
   final total can never be negative
-  round money to 2 decimals
+  round the returned money values to 2 decimals
 
 return subtotal, discountAmount, and finalTotal

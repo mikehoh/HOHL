@@ -5,28 +5,28 @@
     {
       "id": "q1",
       "question": "If the expiry date equals `now` exactly, is the item classified as `expired` or `expiringSoon`? The spec says 'before now → expired' and 'within the next 5 days → expiringSoon', but the boundary at `now` itself is not covered.",
-      "answer": "expired when date before now"
+      "answer": "Equal to now counts as expiringSoon"
     },
     {
       "id": "q2",
       "question": "'Within the next 5 days' — are the boundaries inclusive or exclusive? Does an item expiring exactly at `now + 5 days` (i.e. on the 5th day) count as `expiringSoon`, or only items expiring strictly before that point?",
-      "answer": "iincluding"
+      "answer": "Including day 5"
     },
     {
       "id": "q3",
       "question": "'Sort both lists with the most urgent first' — for `expired` items, does 'most urgent' mean the item that expired the longest ago (oldest expiry date first, i.e. most overdue), or the one that expired most recently? For `expiringSoon`, it presumably means soonest expiry first, but this should be confirmed.",
-      "answer": "yes"
+      "answer": "Oldest expiry date first in both lists"
     },
     {
       "id": "q4",
       "question": "When `now` is not provided (it is described as 'optional'), what is the default? Is it the system's current wall-clock time at the moment of the call, and in which time zone?",
-      "answer": "current date time"
+      "answer": "Use the current date and time when the function is called, in the local time zone"
     },
     {
       "id": "q5",
       "question": "What does 'invalid' expiry date mean concretely? Is it a null/undefined field, an unparseable string, a zero/negative timestamp, a date in the past that is clearly a data-entry error, or all of the above? And does 'missing' mean the field is absent from the object, or that it is null/undefined?",
-      "answer": "skip, it's up to user"
+      "answer": "Missing, null, or unparseable expiry dates are skipped"
     }
   ],
-  "updatedAt": "2026-12-26T18:21:19.723Z"
+  "updatedAt": "2026-12-27T21:00:00.000Z"
 }

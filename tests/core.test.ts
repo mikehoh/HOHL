@@ -153,6 +153,44 @@ test("checkSpecFile saves answered decisions to lock file", async () => {
   }
 });
 
+test("checkSpecFile refreshes the lock hash when a recheck finds no questions", async () => {
+  const dir = mkdtempSync(resolve(tmpdir(), "hohl-recheck-"));
+  try {
+    const specPath = resolve(dir, "demo.hohl");
+    writeFileSync(specPath, "check list of items\n", "utf8");
+
+    const firstLLM: LLMProvider = {
+      name: "mock",
+      async complete() {
+        return JSON.stringify({
+          questions: [{ id: "days", question: "How many days count as soon?", suggestion: "30" }],
+        });
+      },
+    };
+    await checkSpecFile(specPath, firstLLM, async () => "30 days", { rootDir: dir });
+    const firstLock = readLock(specPath);
+    assert.ok(firstLock);
+
+    writeFileSync(specPath, "check list of items and ignore empty rows\n", "utf8");
+    const secondLLM: LLMProvider = {
+      name: "mock",
+      async complete() {
+        return JSON.stringify({ questions: [] });
+      },
+    };
+    const result = await checkSpecFile(specPath, secondLLM, async () => "", { rootDir: dir });
+    assert.equal(result.questions.length, 0);
+    assert.ok(result.lockPath);
+
+    const secondLock = readLock(specPath);
+    assert.ok(secondLock);
+    assert.notEqual(secondLock.specHash, firstLock.specHash);
+    assert.equal(secondLock.decisions[0]?.answer, "30 days");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("buildSpecFile links two modules through local index and runs tests", async () => {
   const dir = mkdtempSync(resolve(tmpdir(), "hohl-multi-"));
   try {

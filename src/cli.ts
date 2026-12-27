@@ -168,6 +168,9 @@ async function runCheck(
     }
 
     if (result.questions.length === 0) {
+      if (result.lockPath) {
+        console.log(`Lock updated: ${result.lockPath}`);
+      }
       console.log("No ambiguities found. You can run hohl build.");
       return;
     }

@@ -199,6 +199,11 @@ export async function checkSpecFile(
   const questions = [...symbolQuestions, ...llmQuestions];
 
   if (questions.length === 0) {
+    const specHash = hashText(specContent);
+    if (options.save !== false && existingLock && existingLock.specHash !== specHash) {
+      const lockPath = writeLock(specPath, specContent, existingDecisions);
+      return { questions: [], savedDecisions: existingDecisions, lockPath, dependencies };
+    }
     return { questions: [], savedDecisions: existingDecisions, lockPath: null, dependencies };
   }
 
